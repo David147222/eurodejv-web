@@ -44,9 +44,16 @@ php -S 127.0.0.1:8090 -t dist                   # prohlédnutí v prohlížeči
 
 - **Zkušební web:** po každé změně v `main` se sám zveřejní na https://david147222.github.io/eurodejv-web/
   (skrytý před vyhledávači, formulář nic neodesílá). Workflow `zkusebni-web.yml`.
-- **Wedos (eurodejv.cz):** workflow `nahrat-na-wedos.yml` po každé změně v `main` nahraje web přes FTP na hosting eurodejv.cz
-  (WEDOS NoLimit č. 311719, složka `/www/domains/eurodejv.cz/`). Přepnutí schválil David 12. 11. 2026. Starý WordPress ve složce
-  zůstává jako záloha (nový `index.html` a `.htaccess` mají přednost). Údaje (FTP, OAuth pro administraci) jsou jen v GitHub Secrets.
+- **Wedos (eurodejv.cz):** workflow `nahrat-na-wedos.yml` po každé změně v `main` nahraje web přes SFTP na hosting eurodejv.cz.
+  Přepnutí schválil David 12. 11. 2026. Starý WordPress ve složce zůstává jako záloha (nový `index.html` a `.htaccess` mají přednost).
+  Údaje (SFTP, OAuth pro administraci) jsou jen v GitHub Secrets.
+- WEDOS 22. 12. 2026 přesunul web na novou platformu VEDOS.hosting (administrace https://client.vedos.hosting). Staré FTP údaje
+  (`FTP_*`) vedou na původní server a na webu se neprojeví, nepoužívají se.
+- Nahrává skript `.github/nahrat-sftp.sh`: pošle jen změněné soubory a smaže jen ty, které sám dřív nahrál
+  (seznam `.nahrane-soubory.txt` ve složce webu). Server, složka a otisk klíče serveru jsou ve workflow; když WEDOS klíč
+  změní, nahrávání se zastaví a heslo se neodešle.
+- Na konci běhu se ověří `https://eurodejv.cz/verze.txt`. Když na živém webu není nová verze, běh skončí chybou.
+- Zkouška připojení beze změn: Actions → Nahrát web na Wedos → Run workflow → `kontrola`.
 
 ## Ceny kameniva
 
@@ -79,8 +86,8 @@ Doména i DNS jsou u WEDOSu, starý web běží na webhostingu WEDOS za ochranou
 
 1. **Záloha starého webu** (David nebo Claude přes FTP): celý starý WordPress přesunout do složky `_stary-web`
    (`.htaccess` ji zvenku zablokuje) a v administraci WEDOSu stáhnout zálohu databáze.
-2. **Údaje do GitHub Secrets** (David, Settings → Secrets and variables → Actions): `FTP_SERVER`, `FTP_USERNAME`,
-   `FTP_PASSWORD`, `FTP_DIR` (složka webu eurodejv.cz na hostingu WEDOS).
+2. **Údaje do GitHub Secrets** (David, Settings → Secrets and variables → Actions): `SFTP_USERNAME`, `SFTP_PASSWORD`
+   (client.vedos.hosting → eurodejv.cz → Soubory / SFTP).
 3. **Přihlášení do administrace** (David): na GitHubu založit OAuth aplikaci (Settings → Developer settings → OAuth Apps,
    adresa `https://eurodejv.cz`, callback `https://eurodejv.cz/admin/auth.php`) a její Client ID a Secret uložit
    jako `OAUTH_CLIENT_ID` a `OAUTH_CLIENT_SECRET`.

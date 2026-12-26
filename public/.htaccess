@@ -26,6 +26,8 @@ Require all denied
 </Files>
 # Zaloha stareho WordPressu (pokud se pri prepnuti presune do _stary-web) neni verejne pristupna
 RewriteRule ^_stary-web(/|$) - [F,L]
+# Seznam souboru nahranych z GitHubu (.github/nahrat-sftp.sh) neni verejny
+RewriteRule ^\.nahrane-soubory\.txt$ - [F,L]
 # Presmerovani starych adres puvodniho webu eurodejv.cz (stav 11. 11. 2026)
 RewriteRule ^(index|stavebni-firma)/stavba/?$ https://%{HTTP_HOST}/stavebni-prace/ [R=301,L]
 RewriteRule ^(index|stavebni-firma)/zemni-prace/?$ https://%{HTTP_HOST}/zemni-prace/ [R=301,L]

@@ -1,14 +1,25 @@
-# Po každé změně v main (z administrace nebo z počítače) sestaví web a nahraje ho na Wedos přes FTP.
-# Přepnutí eurodejv.cz na nový web schválil David 12. 11. 2026. Jde spustit i ručně (Actions → Nahrát web na Wedos → Run workflow).
-# Hosting eurodejv.cz u WEDOSu: webhosting NoLimit č. 311719, web ve složce /www/domains/eurodejv.cz/.
-# Starý WordPress ve složce zůstává (nic se nemaže); nový index.html a .htaccess mají přednost.
+# Po každé změně v main (z administrace nebo z počítače) sestaví web a nahraje ho na Wedos přes SFTP.
+# Přepnutí eurodejv.cz na nový web schválil David 12. 11. 2026. WEDOS web 22. 12. 2026 přesunul na platformu VEDOS.hosting,
+# staré FTP od té doby vede na původní server a na webu se neprojeví (proto SFTP a kontrola živého webu na konci).
+# Přístup SFTP se vytváří v https://client.vedos.hosting u webu eurodejv.cz, část Soubory / SFTP.
+# Starý WordPress ve složce zůstává (nic cizího se nemaže); nový index.html a .htaccess mají přednost.
+# Jde spustit i ručně (Actions → Nahrát web na Wedos → Run workflow); „kontrola“ se jen připojí a nic nemění.
 # Potřebné údaje v Settings → Secrets and variables → Actions:
-#   FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_DIR (povinné), OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET (pro administraci)
+#   SFTP_USERNAME, SFTP_PASSWORD (povinné), OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET (pro administraci)
 name: Nahrát web na Wedos
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      rezim:
+        description: Co udělat
+        type: choice
+        options: [nahrat, kontrola]
+        default: nahrat
+
+permissions:
+  contents: read
 
 concurrency:
   group: wedos-deploy
@@ -22,8 +33,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Nainstalovat ImageMagick (zmenšování fotek)
-        run: sudo apt-get install -y -q imagemagick >/dev/null
+      - name: Nainstalovat ImageMagick (zmenšování fotek) a lftp (nahrávání)
+        run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q imagemagick lftp >/dev/null
       - name: Sestavit web
         run: node build.js
       - name: Zmenšit velké fotky (max. 2000 px)
@@ -34,12 +45,27 @@ jobs:
           CSEC: ${{ secrets.OAUTH_CLIENT_SECRET }}
         run: |
           printf '<?php\n$CLIENT_ID = %s;\n$CLIENT_SECRET = %s;\n' "$(php -r 'echo var_export(getenv("CID"), true);')" "$(php -r 'echo var_export(getenv("CSEC"), true);')" > dist/admin/oauth-config.php
-      - name: Nahrát na Wedos (FTP)
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ secrets.FTP_DIR }}
-          local-dir: ./dist/
-          protocol: ftps
+      - name: Označit verzi webu (verze.txt)
+        run: echo "$GITHUB_SHA" > dist/verze.txt
+      - name: Nahrát na Wedos (SFTP)
+        env:
+          # server, otisk klíče a složka podle client.vedos.hosting, část Soubory / SFTP (26. 12. 2026)
+          SFTP_SERVER: sftp.vedos.hosting
+          SFTP_OTISK: SHA256:G6oE5MpLDMdTPKVMsWbvQBeOqDLT3Xw7qkoEOYM85iY
+          SFTP_DIR: www/domains/eurodejv.cz
+          SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
+          SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+          REZIM: ${{ inputs.rezim || 'nahrat' }}
+        run: .github/nahrat-sftp.sh "$REZIM"
+      - name: Ověřit, že nová verze je na živém webu
+        if: inputs.rezim != 'kontrola'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            kod=$(curl -sS -m 20 -o /tmp/verze -w '%{http_code}' "https://eurodejv.cz/verze.txt?v=$GITHUB_SHA-$i" || echo 000)
+            if [ "$kod" = 200 ] && [ "$(tr -d '[:space:]' < /tmp/verze)" = "$GITHUB_SHA" ]; then echo "Na eurodejv.cz je nová verze."; exit 0; fi
+            echo "Pokus $i: odpověď $kod, nová verze zatím není vidět."; sleep 10
+          done
+          if [ "$kod" = 200 ] || [ "$kod" = 404 ]; then
+            echo "::error::Soubory se nahrály, ale na eurodejv.cz se neukázaly. Nejspíš vede přístup na jiný server nebo do jiné složky (SFTP_DIR)."; exit 1
+          fi
+          echo "::warning::Živý web se odsud nepodařilo přečíst (odpověď $kod), ověř ho ručně."
