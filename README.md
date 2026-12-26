@@ -50,8 +50,8 @@ php -S 127.0.0.1:8090 -t dist                   # prohlédnutí v prohlížeči
 - WEDOS 22. 12. 2026 přesunul web na novou platformu VEDOS.hosting (administrace https://client.vedos.hosting). Staré FTP údaje
   (`FTP_*`) vedou na původní server a na webu se neprojeví, nepoužívají se.
 - Nahrává skript `.github/nahrat-sftp.sh`: pošle jen změněné soubory a smaže jen ty, které sám dřív nahrál
-  (seznam `.nahrane-soubory.txt` ve složce webu). Klíč serveru je v `.github/sftp-known-hosts`; když ho WEDOS změní, nahrávání
-  se zastaví a heslo se neodešle.
+  (seznam `.nahrane-soubory.txt` ve složce webu). Server, složka a otisk klíče serveru jsou ve workflow; když WEDOS klíč
+  změní, nahrávání se zastaví a heslo se neodešle.
 - Na konci běhu se ověří `https://eurodejv.cz/verze.txt`. Když na živém webu není nová verze, běh skončí chybou.
 - Zkouška připojení beze změn: Actions → Nahrát web na Wedos → Run workflow → `kontrola`.
 
@@ -86,8 +86,8 @@ Doména i DNS jsou u WEDOSu, starý web běží na webhostingu WEDOS za ochranou
 
 1. **Záloha starého webu** (David nebo Claude přes FTP): celý starý WordPress přesunout do složky `_stary-web`
    (`.htaccess` ji zvenku zablokuje) a v administraci WEDOSu stáhnout zálohu databáze.
-2. **Údaje do GitHub Secrets** (David, Settings → Secrets and variables → Actions): `SFTP_SERVER`, `SFTP_USERNAME`,
-   `SFTP_PASSWORD`, `SFTP_DIR` (složka webu eurodejv.cz na hostingu WEDOS), případně `SFTP_PORT`.
+2. **Údaje do GitHub Secrets** (David, Settings → Secrets and variables → Actions): `SFTP_USERNAME`, `SFTP_PASSWORD`
+   (client.vedos.hosting → eurodejv.cz → Soubory / SFTP).
 3. **Přihlášení do administrace** (David): na GitHubu založit OAuth aplikaci (Settings → Developer settings → OAuth Apps,
    adresa `https://eurodejv.cz`, callback `https://eurodejv.cz/admin/auth.php`) a její Client ID a Secret uložit
    jako `OAUTH_CLIENT_ID` a `OAUTH_CLIENT_SECRET`.

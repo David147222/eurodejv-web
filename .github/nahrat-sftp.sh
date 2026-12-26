@@ -4,30 +4,29 @@
 #   nahrat-sftp.sh nahrat     nahraje jen změněné soubory a smaže ty, které dřív nahrál a na webu už nejsou
 # Cizí soubory na hostingu (záloha starého WordPressu) nechává být: maže jen to, co je v jeho seznamu
 # .nahrane-soubory.txt ve složce webu.
-# Proměnné: SFTP_SERVER, SFTP_USERNAME, SFTP_PASSWORD, SFTP_DIR (složka webu), SFTP_PORT (nepovinné, 22),
-#           KLICE (otisky serveru, výchozí .github/sftp-known-hosts)
+# Proměnné: SFTP_SERVER, SFTP_OTISK (otisk klíče serveru, SHA256:…), SFTP_DIR (složka webu), SFTP_USERNAME, SFTP_PASSWORD,
+#           SFTP_PORT (nepovinné, 22)
 set -euo pipefail
 
 rezim="${1:-kontrola}"
 port="${SFTP_PORT:-22}"
-klice="$(realpath -m "${KLICE:-.github/sftp-known-hosts}")"
 seznam=".nahrane-soubory.txt"
 chyba() { echo "::error::$*"; exit 1; }
 
-for p in SFTP_SERVER SFTP_USERNAME SFTP_PASSWORD SFTP_DIR; do
+for p in SFTP_SERVER SFTP_OTISK SFTP_DIR SFTP_USERNAME SFTP_PASSWORD; do
   [ -n "${!p:-}" ] || chyba "Chybí $p (Settings → Secrets and variables → Actions)."
 done
 
-# Bez ověřeného klíče serveru se heslo nikam neposílá.
-if [ ! -s "$klice" ]; then
-  echo "Soubor s klíčem serveru chybí. Klíče, které server nabízí (porovnat s administrací WEDOSu a uložit do .github/sftp-known-hosts):"
-  ssh-keyscan -H -T 15 -p "$port" "$SFTP_SERVER" | tee /tmp/klice-serveru
-  ssh-keygen -lf /tmp/klice-serveru
-  chyba "Heslo se neposlalo, nejdřív ulož klíč serveru do .github/sftp-known-hosts."
-fi
-
 prace="$(mktemp -d)"
 trap 'rm -rf "$prace"' EXIT
+
+# Heslo se pošle jen serveru, jehož klíč má otisk, který ukazuje administrace WEDOSu.
+klice="$prace/klice"
+ssh-keyscan -t ed25519 -T 15 -p "$port" "$SFTP_SERVER" > "$klice" 2>/dev/null || true
+[ -s "$klice" ] || chyba "Server $SFTP_SERVER:$port neodpovídá."
+otisk="$(ssh-keygen -lf "$klice" | awk '{print $2}')"
+[ "$otisk" = "$SFTP_OTISK" ] || chyba "Klíč serveru nesouhlasí (server ukázal $otisk). Heslo se neposlalo. Porovnej s client.vedos.hosting, část Soubory / SFTP."
+
 export LFTP_PASSWORD="$SFTP_PASSWORD"
 sftp() { # příkazy pro lftp přijdou na vstup
   { cat <<NAST

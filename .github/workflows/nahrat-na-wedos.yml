@@ -5,9 +5,7 @@
 # Starý WordPress ve složce zůstává (nic cizího se nemaže); nový index.html a .htaccess mají přednost.
 # Jde spustit i ručně (Actions → Nahrát web na Wedos → Run workflow); „kontrola“ se jen připojí a nic nemění.
 # Potřebné údaje v Settings → Secrets and variables → Actions:
-#   SFTP_SERVER, SFTP_USERNAME, SFTP_PASSWORD, SFTP_DIR (povinné), SFTP_PORT (když není 22),
-#   OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET (pro administraci)
-# Klíč serveru (aby se heslo neposlalo jinam) je v .github/sftp-known-hosts.
+#   SFTP_USERNAME, SFTP_PASSWORD (povinné), OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET (pro administraci)
 name: Nahrát web na Wedos
 on:
   push:
@@ -51,11 +49,12 @@ jobs:
         run: echo "$GITHUB_SHA" > dist/verze.txt
       - name: Nahrát na Wedos (SFTP)
         env:
-          SFTP_SERVER: ${{ secrets.SFTP_SERVER }}
-          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          # server, otisk klíče a složka podle client.vedos.hosting, část Soubory / SFTP (26. 12. 2026)
+          SFTP_SERVER: sftp.vedos.hosting
+          SFTP_OTISK: SHA256:G6oE5MpLDMdTPKVMsWbvQBeOqDLT3Xw7qkoEOYM85iY
+          SFTP_DIR: www/domains/eurodejv.cz
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
-          SFTP_DIR: ${{ secrets.SFTP_DIR }}
           REZIM: ${{ inputs.rezim || 'nahrat' }}
         run: .github/nahrat-sftp.sh "$REZIM"
       - name: Ověřit, že nová verze je na živém webu
